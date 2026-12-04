@@ -1,62 +1,49 @@
 #include <assert.h>
 #include <stdio.h>
 #include "../src/controls.h"
-static struct result step(struct controls *s, unsigned mask, uint32_t t) {
-    return controls_step(s, mask, t);
+static void expect(struct controls *s, unsigned mask, uint32_t t,
+                   enum action a, unsigned mod, unsigned key) {
+    struct result r = controls_step(s, mask, t);
+    assert(r.action == a && r.modifier == mod && r.key == key);
 }
-static void tap(struct controls *s, unsigned mask, uint32_t t, uint32_t duration,
-                unsigned mod, unsigned key) {
-    assert(step(s, mask, t).action == NONE);
-    struct result r = step(s, 0, t + duration);
-    assert(r.action == KEY && r.modifier == mod && r.key == key);
-}
-static void chord(struct controls *s, unsigned mask, uint32_t t, unsigned duration,
-                  enum action expected) {
-    assert(step(s, mask, t).action == NONE);
-    assert(step(s, mask, t + duration - 1).action == NONE);
-    assert(step(s, mask, t + duration).action == expected);
-    assert(step(s, mask, t + duration + 3000).action == NONE);
-    assert(step(s, mask & (mask - 1), t + duration + 3010).action == NONE);
-    assert(step(s, 0, t + duration + 3020).action == NONE);
-}
+#define N(mask,t) expect(&s,mask,t,NONE,0,0)
+#define K(mask,t,mod,key) expect(&s,mask,t,KEY,mod,key)
+#define A(mask,t,a) expect(&s,mask,t,a,0,0)
 int main(void) {
     struct controls s = {0};
-    tap(&s, 1, 10, 90, 0, 0x2c);
-    tap(&s, 2, 200, 90, 0, 0x1e);
-    tap(&s, 4, 300, 649, 0, 0x1f);
-    tap(&s, 4, 1000, 650, 0, 0x21);
-    tap(&s, 8, 1700, 90, 1, 0x1d);
-    /* A staggered, aborted mode chord must not send Space or Undo. */
-    assert(step(&s, 1, 2000).action == NONE);
-    assert(step(&s, 9, 2100).action == NONE);
-    assert(step(&s, 8, 2200).action == NONE);
-    assert(step(&s, 0, 2300).action == NONE);
+    N(1,0); K(0,100,0,0x1e);
+    N(1,200); N(1,1199); K(1,1200,1,0x1d);
+    N(1,5000); N(0,5010);
+    /* Release exactly at the threshold, before a timer tick. */
+    N(1,5100); K(0,6100,1,0x1d);
+    K(2,6200,0,0x21); N(2,8000); N(0,8100);
+    K(4,8200,0,0x20); N(0,8300);
+    K(8,8400,0,0x1f); N(0,8500);
+    /* Aborted chord. */
+    N(1,8600); N(9,8700); N(8,8800); N(0,8900);
     assert(s.mode == STUDY);
-    chord(&s, 6, 3000, 1000, HOST_CHANGED);
-    assert(s.host == APPLE);
-    tap(&s, 8, 8000, 80, 8, 0x1d);
-    chord(&s, 6, 9000, 1000, HOST_CHANGED);
-    assert(s.host == ANDROID);
-    tap(&s, 8, 14000, 80, 0, 0x1d);
-    chord(&s, 6, 15000, 1000, HOST_CHANGED);
-    assert(s.host == WINDOWS);
-    chord(&s, 9, 20000, 1000, MODE_CHANGED);
-    assert(s.mode == SLIDES);
-    tap(&s, 1, 25000, 90, 0, 0x4f);
-    tap(&s, 2, 25200, 90, 0, 0x50);
-    tap(&s, 4, 25400, 90, 0, 0x05);
-    tap(&s, 8, 25600, 90, 0, 0x29);
-    tap(&s, 8, 25800, 650, 0, 0x3e);
-    chord(&s, 15, 27000, 4000, FORGET_BONDS);
-    chord(&s, 9, 35000, 1000, MODE_CHANGED);
+    /* Host profile changes, with button 0 first. */
+    N(1,9000); N(3,9100); A(3,10100,HOST_CHANGED);
+    N(1,10200); N(0,10300); assert(s.host == APPLE);
+    N(1,10400); K(1,11400,8,0x1d); N(0,11500);
+    N(1,11600); N(3,11700); A(3,12700,HOST_CHANGED);
+    N(0,12800); assert(s.host == ANDROID);
+    N(1,12900); K(1,13900,0,0x1d); N(0,14000);
+    /* Rating-first chord cannot fire a second action. */
+    K(8,14100,0,0x1f); N(9,14200); N(9,16000); N(0,16100);
     assert(s.mode == STUDY);
-    /* Unsupported multi-button gestures and boot-held buttons. */
-    assert(step(&s, 3, 40000).action == NONE);
-    assert(step(&s, 0, 40100).action == NONE);
-    s.mask = 1; s.blocked = true;
-    assert(step(&s, 0, 40200).action == NONE);
-    /* Uptime wraps after about 49.7 days. */
-    tap(&s, 4, UINT32_MAX - 100u, 650, 0, 0x21);
+    N(1,16200); N(9,16300); A(9,17300,MODE_CHANGED);
+    N(9,19000); N(0,19100); assert(s.mode == SLIDES);
+    N(1,19200); K(0,19300,0,0x4f);
+    N(2,19400); K(0,19500,0,0x50);
+    N(4,19600); K(0,19700,0,0x05);
+    N(8,19800); K(0,19900,0,0x29);
+    N(8,20000); K(0,21000,0,0x3e);
+    N(1,21100); N(15,21200); N(15,25199); A(15,25200,FORGET_BONDS);
+    N(0,25300);
+    N(1,25400); N(9,25500); A(9,26500,MODE_CHANGED);
+    N(0,26600); assert(s.mode == STUDY);
+    N(1,UINT32_MAX-100u); K(1,899,0,0x1d); N(0,900);
+    s.mask=1; s.blocked=true; N(0,1000);
     puts("All controls tests passed.");
-    return 0;
 }
