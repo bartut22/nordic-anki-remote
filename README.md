@@ -2,28 +2,34 @@
 
 A zero-extra-parts Bluetooth Low Energy keyboard for the **nRF54LM20 DK (PCA10184)**. Use its four physical buttons for Anki or slide presentations, without a companion app or Anki add-on.
 
-## Controls
+## Controls (physical labels, zero-indexed)
 
-| Button | Study (LED 1) | Slides (LED 2) |
+| Button | Study (LED 0) | Slides (LED 1) |
 |---|---|---|
-| 1 | Space — reveal / Good | Right arrow — next |
-| 2 | 1 — Again | Left arrow — previous |
-| 3 | Tap: 2 — Hard; hold: 4 — Easy | B — black screen |
-| 4 | Undo (host-specific) | Tap: Escape; hold: F5 |
+| 0 | Tap: Reveal / Again (1); hold 1 s: Undo | Right arrow — next |
+| 1 | Easy (4), on press | Left arrow — previous |
+| 2 | Good (3), on press | B — black screen |
+| 3 | Hard (2), on press | Tap: Escape; hold: F5 |
 
-- Hold **1 + 4** for at least one second to change mode.
-- Hold **2 + 3** for at least one second to cycle Windows/Linux → Apple → Android → Windows/Linux. LED 3 flashes one, two or three times per second for three seconds respectively. Undo sends Ctrl+Z, Cmd+Z or Z. Default is Windows/Linux.
-- Hold **all four** for at least four seconds to disconnect and erase Bluetooth bonds. Press all four before a two-button chord completes. Also forget the keyboard in host settings before re-pairing.
-- LED 4 blinks while disconnected or not yet encrypted, and stays on for an encrypted connection. It does not guarantee the host has subscribed to reports.
-- Single actions fire on release. A long press is 650 ms. Chords suppress individual keys. Mode and host profile reset on restart; bonds persist.
-- Number keys select numbered answer buttons, whose meaning can vary when fewer than four are shown. The remote cannot observe the card side.
-- F5 starts PowerPoint for Windows; other slide apps may require starting from their own UI. Black screen and Escape depend on app and focus.
+- Study button 0 taps on release; holding it for one second sends Undo immediately, without waiting for release. Releasing after Undo sends nothing.
+- Study buttons 1–3 send one keystroke immediately on debounced press, without repeats.
+- For all chords, press **button 0 first**, then add the other button(s) before one second elapses. Pressing a rating button first sends its rating immediately and prevents a chord.
+- Hold **0 + 3** for one second to switch modes.
+- Hold **0 + 1** for one second to cycle Windows/Linux → Apple → Android → Windows/Linux. LED 2 flashes one, two or three times per second for three seconds. Undo sends Ctrl+Z, Cmd+Z or Z.
+- Hold **all four**, starting with button 0, for four seconds to disconnect and erase bonds. Forget the remote on the host before re-pairing.
+- LED 3 blinks until the connection is encrypted, then stays on. Mode and host profile reset at restart; bonds persist.
+- The remote sends keyboard usage codes, not Anki API calls. Numeric rating shortcuts depend on the host app and its settings. AnkiDroid answer actions can reveal the question. Desktop Anki normally ignores 1 on the question side: use the optional adapter below for Reveal / Again. On AnkiMobile, verify or configure the corresponding external keyboard shortcuts.
+- Slides retain release-based controls. F5 and B depend on the presentation app.
+
+### Optional desktop Anki adapter
+
+In desktop Anki choose Tools → Add-ons → View Files. Copy the entire `extras/anki_desktop/nordic_remote` folder into the opened add-ons directory and restart Anki. This small adapter binds 1 to reveal the question or rate Again on the answer side. It uses Anki reviewer APIs and has not been tested on an installed Anki instance.
 
 ## Build and flash
 
-1. Install nRF Connect for VS Code Extension Pack and nRF Connect SDK **v3.2.1** with the matching toolchain.
+1. Install nRF Connect for VS Code Extension Pack and nRF Connect SDK **v3.4.1** with the matching toolchain.
 2. Clone this repository and open its root folder in VS Code.
-3. Add a build configuration targeting `nrf54lm20dk/nrf54lm20b/cpuapp`; select SDK v3.2.1 and build.
+3. Add a build configuration targeting `nrf54lm20dk/nrf54lm20b/cpuapp`; select SDK v3.4.1 and build.
 4. Plug the board's **DEBUGGER USB** connector into the PC, power it on and click Flash.
 5. Pair with **Nordic Study Remote** in Bluetooth settings. If it is connected to another host, disconnect that host or turn its Bluetooth off. Up to three bond records are configured; one active connection at a time.
 
@@ -59,10 +65,14 @@ Hardware acceptance checklist:
 - [ ] Pair on Windows and test each key in a disposable text editor, then Anki.
 - [ ] Pair on Android and iPadOS; select the correct host profile; test Undo in a disposable deck.
 - [ ] Test next, previous, black screen and Escape.
-- [ ] Test staggered and interrupted chords; verify no accidental ratings.
+- [ ] Test chords starting with button 0, immediate ratings, and one-shot Undo.
 - [ ] Disconnect mid-gesture and reconnect; verify no stale commands.
 - [ ] Power cycle, verify bonded reconnect, then test four-button reset.
 - [ ] Measure current before estimating battery life.
+
+## Portable power
+
+The DK is normally powered from either USB connector (J3 or J4). Use a 5 V USB power bank for portable operation with LEDs. Nordic documents a standalone P14 supply (1.7–3.6 V) requiring hardware resistor changes; LEDs and debugger are unavailable in that configuration. Do not connect a bare LiPo directly. See [Nordic power supply guide](https://docs.nordicsemi.com/r/bundle/ug_nrf54lm20_dk/page/ug/nrf54lm20_dk/hw_desription/power_supply.html) and [standalone supply instructions](https://docs.nordicsemi.com/r/bundle/ug_nrf54lm20_dk/page/ug/nrf54lm20_dk/hw_desription/stand_alone_supply.html).
 
 ## Scope and status
 
