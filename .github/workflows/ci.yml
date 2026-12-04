@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -17,7 +21,7 @@ jobs:
   firmware:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    container: ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.2.1
+    container: ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.4.1
     # Nordic's container loads the toolchain environment via bash.
     defaults:
       run:
@@ -33,7 +37,7 @@ jobs:
           git config --global --add safe.directory '*'
       - name: Initialize Nordic SDK
         run: |
-          west init -m https://github.com/nrfconnect/sdk-nrf --mr v3.2.1 ncs
+          west init -m https://github.com/nrfconnect/sdk-nrf --mr v3.4.1 ncs
           cd ncs
           west update
           west zephyr-export
