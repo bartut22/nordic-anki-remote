@@ -1,0 +1,41 @@
+name: Firmware CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined src/controls.c tests/test_controls.c -o /tmp/controls && /tmp/controls
+
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.2.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: app
+      - name: Initialize Nordic SDK
+        run: |
+          west init -m https://github.com/nrfconnect/sdk-nrf --mr v3.2.1 ncs
+          cd ncs
+          west update
+          west zephyr-export
+      - name: Build nRF54LM20 DK
+        run: |
+          cd ncs
+          west build -b nrf54lm20dk/nrf54lm20b/cpuapp -d build ../app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nrf54lm20dk-firmware
+          path: |
+            ncs/build/**/zephyr.hex
+            ncs/build/**/merged.hex
+          if-no-files-found: error
